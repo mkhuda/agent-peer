@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.16.0
+
+- **`agent-peer telegram kill --thread <id>` and `agent-peer telegram killall` stop running Telegram bridges.**
+  `agent-peer telegram list` shows which bridges are running, for which thread and for how long. Bridges started by
+  an older version are found too (not on Windows).
+- **Starting a bridge no longer fights one that is already running.** A second bridge for the same thread, or for
+  another thread on the same bot, is refused with the command that stops the first one, because two bridges on one
+  bot take each other's messages. A bridge on a different bot starts normally. `agent-peer telegram --help` now
+  carries examples.
+- **`$AGENT_PEER_TELEGRAM_THREAD` only chooses the thread to bridge.** It no longer narrows `list`, `kill` or `killall`.
+
 ## 0.15.1
 
 - **Windows: a session's registry file no longer fails to update while another command reads it.** Updating a

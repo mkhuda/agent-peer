@@ -21,6 +21,7 @@ import zlib
 from pathlib import Path
 from typing import Optional
 
+from . import telegram_procs
 from .protocol import atomic_write_json
 from .thread import read_thread
 
@@ -463,6 +464,23 @@ def run(thread_id: str, participant: str, env_file: Optional[str] = None, max_ag
         print("A group chat needs TELEGRAM_ALLOWED_USER_IDS (comma-separated user ids); anyone in the "
               "group could otherwise instruct your agents. --print-chat-id shows your user id.", file=sys.stderr)
         return 1
+    same = telegram_procs.running(thread_id, include_legacy=False)
+    if same:
+        print(f"A bridge for thread '{thread_id}' is already running (PID {same[0]['pid']}). "
+              f"Stop it first: agent-peer telegram kill --thread {thread_id}", file=sys.stderr)
+        return 1
+    bot = telegram_procs.bot_id(token)
+    others = telegram_procs.running()
+    sharing = [r for r in others if r.get("bot") == bot]
+    if sharing:
+        r = sharing[0]
+        print(f"Bridge for thread '{r['thread']}' (PID {r['pid']}) already uses this bot, and two bridges on one bot "
+              f"take each other's messages. Stop it first: agent-peer telegram kill --thread {r['thread']}", file=sys.stderr)
+        return 1
+    for r in (r for r in others if r.get("legacy")):
+        stop_cmd = f"kill --thread {r['thread']}" if r["thread"] != "?" else "killall"
+        print(f"Note: a bridge from an older version is running (thread {r['thread']}, PID {r['pid']}). "
+              f"If it uses this bot, stop it first: agent-peer telegram {stop_cmd}", file=sys.stderr)
     agent_cmd = [sys.executable, "-m", "agent_peer"]
     state = _State(thread_id)
 
@@ -490,11 +508,13 @@ def run(thread_id: str, participant: str, env_file: Optional[str] = None, max_ag
     for w in workers:
         w.start()
 
+    telegram_procs.register(thread_id, participant, bot)
     print(f"[telegram-bridge] bridging thread '{thread_id}' as '{participant}'. Ctrl+C to stop.")
     try:
         while not _stop.is_set():
             time.sleep(0.5)
     finally:
+        telegram_procs.unregister(thread_id)
         # Daemon threads die with the interpreter without running their
         # `finally` blocks - terminate the tracked subprocess explicitly so
         # `logs --follow` never survives as an orphan past this shutdown.

@@ -58,7 +58,7 @@ def isolated_env(home, **extra):
     if IS_WINDOWS:
         env["PYTHONUTF8"] = "1"  # a legacy console code page would turn the status symbols into errors
     for key in list(env):
-        if key in _IDENTITY_VARS or key.startswith(("ANTIGRAVITY_", "AGENT_PEER_")):
+        if key in _IDENTITY_VARS or key.startswith(("ANTIGRAVITY_", "AGENT_PEER_", "TELEGRAM_")):
             del env[key]
     env["AGENT_PEER_CLAUDE_MIRROR"] = "1"  # most tests look for a listener in Claude's directory
     env.update(extra)

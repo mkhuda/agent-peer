@@ -295,14 +295,41 @@ def cmd_listen(args):
 
 def cmd_telegram(args):
     """Lazy import keeps the Telegram code off every other command's startup path."""
-    from . import telegram_bridge
+    from . import telegram_bridge, telegram_procs
 
+    if args.action == "list":
+        rows = telegram_procs.running(args.thread)
+        if not rows:
+            print("No Telegram bridge is running.")
+            return
+        print(f"{'THREAD':<28} {'PID':<8} {'UP':<8} NAME")
+        for r in rows:
+            up = _short_age(int(time.time() - r["started"])) if r.get("started") else "?"
+            print(f"{r.get('thread') or '?':<28} {r['pid']:<8} {up:<8} {r.get('name') or '(started by an older version)'}")
+        return
+    if args.action in ("kill", "killall"):
+        if args.action == "kill" and not args.thread:
+            print("--thread is required. Use 'agent-peer telegram killall' to stop every bridge.", file=sys.stderr)
+            sys.exit(2)
+        if args.action == "killall" and args.thread:
+            print("killall stops every bridge. Use 'agent-peer telegram kill --thread ID' to stop one.", file=sys.stderr)
+            sys.exit(2)
+        results = telegram_procs.stop(args.thread)
+        if not results:
+            print("No Telegram bridge is running." if not args.thread else f"No Telegram bridge is running for thread '{args.thread}'.")
+            return
+        for r in results:
+            print(f"{r['result'].capitalize()}: bridge for '{r['thread']}' (PID {r['pid']})")
+        if any(r["result"] in ("not allowed", "still running") for r in results):
+            sys.exit(1)
+        return
     if args.print_chat_id:
         sys.exit(telegram_bridge.print_chat_ids(args.env_file))
-    if not args.thread:
+    thread = args.thread or os.environ.get("AGENT_PEER_TELEGRAM_THREAD")
+    if not thread:
         print("--thread is required (or set AGENT_PEER_TELEGRAM_THREAD).", file=sys.stderr)
         sys.exit(2)
-    sys.exit(telegram_bridge.run(args.thread, args.name or telegram_bridge.DEFAULT_NAME, args.env_file, args.max_age))
+    sys.exit(telegram_bridge.run(thread, args.name or telegram_bridge.DEFAULT_NAME, args.env_file, args.max_age))
 
 def cmd_inbox(args):
     session = args.session or os.environ.get("AGENT_PEER_NAME")
@@ -731,8 +758,22 @@ def main():
     p_listen.set_defaults(func=cmd_listen)
 
     # telegram
-    p_telegram = subparsers.add_parser("telegram", help="Bridge a shared thread to a Telegram chat, both directions (blocks until Ctrl+C)")
-    p_telegram.add_argument("--thread", default=os.environ.get("AGENT_PEER_TELEGRAM_THREAD"), metavar="ID", help="Thread to bridge (or $AGENT_PEER_TELEGRAM_THREAD)")
+    p_telegram = subparsers.add_parser(
+        "telegram",
+        help="Bridge a shared thread to a Telegram chat, both directions (blocks until Ctrl+C); list or stop running bridges",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        description="Mirror one shared thread into one Telegram chat, in both directions. The command keeps running until Ctrl+C.",
+        epilog="""examples:
+  agent-peer telegram --thread dev-room       start a bridge for one thread
+  agent-peer telegram list                    show the bridges that are running
+  agent-peer telegram kill --thread dev-room  stop that thread's bridge
+  agent-peer telegram killall                 stop every running bridge
+
+Bridges that share one bot compete for the messages sent to it, so run one bridge per bot and
+stop it with 'kill' before bridging another thread.""",
+    )
+    p_telegram.add_argument("action", nargs="?", choices=["list", "kill", "killall"], help="list: show the running bridges; kill: stop one (needs --thread); killall: stop every bridge. Omit to start a bridge.")
+    p_telegram.add_argument("--thread", default=None, metavar="ID", help="Thread to bridge (or $AGENT_PEER_TELEGRAM_THREAD); with list, show only this thread; with kill, the bridge to stop")
     p_telegram.add_argument("--name", default=None, help="This bridge's identity in the thread (default: telegram-bridge)")
     p_telegram.add_argument("--env-file", default=None, metavar="PATH", help="File with TELEGRAM_BOT_KEY, TELEGRAM_CHAT_ID (default: ~/.agent-peer/telegram.env)")
     p_telegram.add_argument("--max-age", type=float, default=0, metavar="MINUTES", help="Relay thread messages up to this many minutes old when the bridge starts (default: 0, only new messages; skipped ones are counted in one line)")

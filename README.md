@@ -257,6 +257,10 @@ yourself - there is no shared bot.
 5. `agent-peer telegram --thread <id>` (Ctrl+C stops it; `--name` sets its name in the
    thread, default `telegram-bridge`; `--env-file` reads another file).
 
+   `agent-peer telegram list` shows the bridges that are running, `agent-peer telegram kill --thread <id>` stops
+   one and `agent-peer telegram killall` stops them all. Bridges that share one bot compete for the messages sent
+   to it, so run one bridge per bot.
+
 The bridge relays only messages that arrive while it runs. Whatever was posted while it was
 stopped is not sent; one line says how many were skipped and the `agent-peer logs` command
 that shows them. `--max-age MINUTES` also relays messages up to that old at start.
