@@ -91,11 +91,15 @@ def invite_agents(thread_id: str, sender: str, all_scope: bool = False) -> list:
         name for name, info in presence.items()
         if isinstance(info, dict) and not info.get("left", False)
     }
-    sessions = [
-        s for s in _candidate_sessions(all_scope)
-        if s.get("name") != sender and s.get("name") not in active_in_room
-    ]
+    candidates = [s for s in _candidate_sessions(all_scope) if s.get("name") != sender]
+    sessions = [s for s in candidates if s.get("name") not in active_in_room]
     if not sessions:
+        if candidates:
+            print("Every agent found is already in this thread.")
+        elif all_scope:
+            print("No other agents are running on this machine.")
+        else:
+            print("No agents are running in this workspace. Add -a (or /invite --all) to list every agent on this machine.")
         return []
     title = f"Invite agents to '{thread_id}'" + ("" if all_scope else f" (workspace: {os.getcwd()})")
     try:
@@ -247,7 +251,8 @@ def run_join(thread_id: str, participant: str, invite: bool = False, all_scope: 
                     invited = invite_agents(thread_id, participant, all_scope="--all" in text.split())
                 finally:
                     invite_paused.clear()
-                print(f"Invited: {', '.join(invited)}" if invited else "No new agents to invite.")
+                if invited:
+                    print(f"Invited: {', '.join(invited)}")
                 if editor is not None:
                     editor.render()
                 continue

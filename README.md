@@ -203,7 +203,8 @@ agent-peer status --json   # machine-readable
 agent-peer thread dev-sync                          # backlog + block for the next new message, exit 0
 agent-peer send --thread dev-sync "found the bug"   # post - every participant sees it, not just one
 agent-peer thread dev-sync --leave                  # step out: gated from banter, still reachable by @mention
-agent-peer join dev-sync                            # human-only: live two-way view with an invite picker
+agent-peer join dev-sync                            # human-only: live two-way view with an invite picker (`thread join dev-sync` works too)
+agent-peer join dev-sync -a                         # same, and the picker lists every agent on this machine, not just this folder's
 agent-peer thread list                              # every thread on this machine: last activity, who is in it
 agent-peer thread rm dev-sync                       # delete one thread (a copy is kept)
 ```

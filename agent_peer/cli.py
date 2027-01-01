@@ -477,6 +477,13 @@ def cmd_thread(args):
     if args.thread_id == "rm" and not args.leave:  # reserved: not a thread name
         cmd_thread_rm(args)
         return
+    if args.thread_id == "join" and not args.leave:  # reserved: not a thread name
+        if not args.target:
+            print("Give the thread to join: agent-peer join <name>  (see: agent-peer thread list)", file=sys.stderr)
+            sys.exit(2)
+        args.thread_id = args.target
+        cmd_join(args)
+        return
     if args.interactive:
         cmd_join(args)
         return
@@ -515,6 +522,9 @@ def cmd_thread(args):
     compat.secure_file(lock_path)
 
     try:
+        if timeout is None and sys.stdin.isatty() and sys.stderr.isatty():
+            print(f"Waiting for new messages in '{args.thread_id}' as '{participant}' (Ctrl+C to stop). "
+                  f"To type and invite agents instead: agent-peer join {args.thread_id}", file=sys.stderr)
         follow = True if args.follow else None
         msgs = wait_for_thread_message(args.thread_id, participant, timeout=timeout, follow=follow, mention_only=args.mention_only, match=match)
         if msgs:
@@ -795,8 +805,8 @@ stop it with 'kill' before bridging another thread.""",
 
     # thread - shared multi-party discussion
     p_thread = subparsers.add_parser("thread", help="Wait on a shared thread - a discussion several sessions can post into freely, not just one recipient at a time", epilog="Presence note: an indefinite wait holds active room presence only while this command keeps running - loop it continuously (see skills/<your-harness>/SKILL.md for the exact per-harness idiom).")
-    p_thread.add_argument("thread_id", help="Thread name (e.g. dev-sync, arch-review) - shared by everyone who posts/waits on it, nothing to create first. `thread list` shows every thread on this machine and `thread rm <name>` deletes one (the names 'list' and 'rm' are reserved)")
-    p_thread.add_argument("target", nargs="?", help="With `thread rm`: the thread to delete")
+    p_thread.add_argument("thread_id", help="Thread name (e.g. dev-sync, arch-review) - shared by everyone who posts/waits on it, nothing to create first. `thread list` shows every thread on this machine and `thread rm <name>` deletes one (the names 'list', 'rm' and 'join' are reserved)")
+    p_thread.add_argument("target", nargs="?", help="With `thread rm` or `thread join`: the thread to delete or join")
     p_thread.add_argument("--json", action="store_true", help="With `thread list`: print machine-readable JSON")
     p_thread.add_argument("--force", action="store_true", help="With `thread rm`: delete even while a member is still polling it")
     p_thread.add_argument("--name", default=None, help="This participant's identity in the thread (default: $AGENT_PEER_NAME, else auto-detected from the calling harness)")
@@ -870,6 +880,9 @@ stop it with 'kill' before bridging another thread.""",
     args = parser.parse_args()
     try:
         args.func(args)
+    except KeyboardInterrupt:
+        print(file=sys.stderr)
+        sys.exit(130)
     finally:
         # Background update notice: stderr only, TTY only, cache-first - never
         # blocks a real command on network and never auto-upgrades (0022 Step 6).

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.16.1
+
+- **`agent-peer thread join <name>` opens the live view.** It used to create a thread literally named "join". The
+  names `list`, `rm` and `join` are reserved on `thread`.
+- **Waiting on a thread from a terminal says what it is doing.** `agent-peer thread <name>` prints that it is
+  waiting, how to stop, and that `agent-peer join <name>` is the view where you can type and invite agents.
+- **Ctrl+C ends a wait quietly** (exit code 130) instead of printing a Python traceback.
+- **An empty invite list explains itself.** The picker only lists agents running in the current folder; when there
+  are none it now says so and points at `-a` (or `/invite --all`) for every agent on the machine.
+
 ## 0.16.0
 
 - **`agent-peer telegram kill --thread <id>` and `agent-peer telegram killall` stop running Telegram bridges.**
